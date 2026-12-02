@@ -33,6 +33,7 @@ from prism_gate.routing.bounded_decision_router import (
     compute_pipeaxes_slice_plan,
 )
 from prism_gate.routing.cascade_router import MODEL_CATALOG
+from prism_gate.routing.zero_retention_policy import ZeroRetentionPolicyRouter
 from prism_gate.types import (
     BenchmarkRequest,
     BenchmarkSummary,
@@ -50,6 +51,15 @@ class BoundedDecisionRequest(BaseModel):
     logits: list[float] = Field(min_length=2)
     prompt_tokens: int = Field(default=4096, ge=1)
     ttft_slo_ms: float = Field(default=600.0, gt=20.0)
+
+
+class ZeroRetentionRouteRequest(BaseModel):
+    prompt: str = Field(min_length=1)
+    sovereign_tenant: bool = False
+    require_zero_retention: bool = False
+    offline_airgapped: bool = False
+    require_tool_calling: bool = True
+    max_local_vram_gb: float = Field(default=6.0, gt=0.0)
 
 
 def _default_ui_dist() -> Path:
@@ -223,6 +233,31 @@ def create_app(
             "num_slices": slice_plan.num_slices,
             "estimated_short_req_p95_ttft_ms": slice_plan.estimated_short_req_p95_ttft_ms,
             "receipt_signature_hex": receipt.signature_hex,
+        }
+
+    @application.post("/api/v1/routing/zero-retention")
+    async def api_zero_retention_route(payload: ZeroRetentionRouteRequest) -> dict[str, Any]:
+        zdr_router = ZeroRetentionPolicyRouter()
+        try:
+            verdict = zdr_router.route(
+                payload.prompt,
+                sovereign_tenant=payload.sovereign_tenant,
+                require_zero_retention=payload.require_zero_retention,
+                offline_airgapped=payload.offline_airgapped,
+                require_tool_calling=payload.require_tool_calling,
+                max_local_vram_gb=payload.max_local_vram_gb,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {
+            "selected_endpoint_id": verdict.selected_endpoint_id,
+            "selected_model_id": verdict.selected_model_id,
+            "payload_classification": verdict.payload_classification,
+            "blocked_telemetry_endpoints": list(verdict.blocked_telemetry_endpoints),
+            "enforced_zero_retention": verdict.enforced_zero_retention,
+            "used_local_ternary_failover": verdict.used_local_ternary_failover,
+            "memory_footprint_gb": verdict.memory_footprint_gb,
+            "matched_signals": list(verdict.matched_signals),
         }
 
     @application.get("/metrics")

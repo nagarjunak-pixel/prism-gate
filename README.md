@@ -1,7 +1,7 @@
 # PrismGate
 
 [![PrismGate CI](https://github.com/nagarjunak-pixel/prism-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/nagarjunak-pixel/prism-gate/actions/workflows/ci.yml)
-[![Release v1.1.0](https://img.shields.io/badge/release-v1.1.0-1f6feb.svg)](https://github.com/nagarjunak-pixel/prism-gate/releases/tag/v1.1.0)
+[![Release v1.2.0](https://img.shields.io/badge/release-v1.2.0-1f6feb.svg)](https://github.com/nagarjunak-pixel/prism-gate/releases/tag/v1.2.0)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![TypeScript 5.6](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Coverage 97.6%](https://img.shields.io/badge/coverage-97.6%25-10B981)](#verification--quality-gates)
@@ -156,6 +156,11 @@ cd ui && npm ci && npm run build
 ```
 
 ---
+
+## v1.2.0 — Zero-Retention Policy Router & Sub-6 GB Ternary Local Failover (`src/prism_gate/routing/zero_retention_policy.py`)
+
+- **Zero-Retention Policy Router (`ZeroRetentionPolicyRouter`, `POST /api/v1/routing/zero-retention`):** Inspects prompts and serialized tool arguments for regulated PII (email, card/national ID, IBAN), proprietary git diffs / private keys, and sovereign tenant flags, deterministically blocking `telemetry_retained` and `ephemeral_30d` cloud endpoints whenever `data_retention="zero"` is required.
+- **Compact Ternary Local Failover (`bonsai-27b-ternary-5.9gb`):** Supports air-gapped and sovereign tenancy failover to `<6 GB` 1.58-bit/ternary local tool-calling endpoints while enforcing explicit VRAM budget ceilings.
 
 ## v1.1.0 — Bounded Zero-Text Decision Router, PipeAxes Prefill Slicer & Switch-Adapted Drift (`src/prism_gate/routing/bounded_decision_router.py`)
 
