@@ -1,7 +1,7 @@
 # PrismGate
 
 [![PrismGate CI](https://github.com/nagarjunak-pixel/prism-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/nagarjunak-pixel/prism-gate/actions/workflows/ci.yml)
-[![Release v1.2.0](https://img.shields.io/badge/release-v1.2.0-1f6feb.svg)](https://github.com/nagarjunak-pixel/prism-gate/releases/tag/v1.2.0)
+[![Release v1.3.0](https://img.shields.io/badge/release-v1.3.0-1f6feb.svg)](https://github.com/nagarjunak-pixel/prism-gate/releases/tag/v1.3.0)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![TypeScript 5.6](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Coverage 97.6%](https://img.shields.io/badge/coverage-97.6%25-10B981)](#verification--quality-gates)
@@ -156,6 +156,11 @@ cd ui && npm ci && npm run build
 ```
 
 ---
+
+## v1.3.0 — CADENCE SLA-Slack Speculative Controller & Verified Workflow Unit Economics (`src/prism_gate/routing/cadence_speculation_controller.py`)
+
+- **SLA-Slack Speculative Decoding Controller (`CadenceSpeculationController`, `POST /api/v1/routing/cadence-step`, `arXiv:2612.04294`):** Bounds per-step draft-token verification depth `draft_k` by the tightest co-batched tenant Inter-Token Latency (`ITL`) slack and marginal acceptance efficiency $\alpha^k$, preventing static speculative decoding from inflicting tail-latency SLA regressions on co-scheduled interactive tenants.
+- **Verified Workflow Unit Economics (`compute_workflow_unit_economics`):** Computes verified `$ / completed workflow` net of retry spend, semantic cache savings, and human review escalations alongside the multiple by which raw token-only accounting understates unit cost.
 
 ## v1.2.0 — Zero-Retention Policy Router & Sub-6 GB Ternary Local Failover (`src/prism_gate/routing/zero_retention_policy.py`)
 

@@ -1,6 +1,6 @@
 """PrismGate: Multi-Tenant LLM Inference Gateway & Statistical Control Plane."""
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 
 from prism_gate.admission.token_bucket import HierarchicalAdmissionController
 from prism_gate.concur.vegas_limiter import VegasAdaptiveLimiter
@@ -11,6 +11,13 @@ from prism_gate.drift.detectors import (
 )
 from prism_gate.evals.faithfulness import ClaimFaithfulnessJudge
 from prism_gate.gateway.engine import PrismGateEngine
+from prism_gate.routing.cadence_speculation_controller import (
+    CadenceSpeculationController,
+    CadenceStepDecision,
+    CoBatchedTenantSlot,
+    WorkflowUnitEconomics,
+    compute_workflow_unit_economics,
+)
 from prism_gate.routing.cascade_router import (
     SpeculativeCascadeRouter,
     TenantSemanticCache,
@@ -31,9 +38,12 @@ from prism_gate.types import (
 )
 
 __all__ = [
+    "CadenceSpeculationController",
+    "CadenceStepDecision",
     "ChatCompletionRequest",
     "ChatMessage",
     "ClaimFaithfulnessJudge",
+    "CoBatchedTenantSlot",
     "DriftPlaneAnalyzer",
     "DriftReport",
     "EndpointMetrics",
@@ -46,9 +56,11 @@ __all__ = [
     "TenantSLOProfile",
     "TenantSemanticCache",
     "VegasAdaptiveLimiter",
+    "WorkflowUnitEconomics",
     "ZeroRetentionPolicyRouter",
     "ZeroRetentionRouteVerdict",
     "__version__",
+    "compute_workflow_unit_economics",
     "jensen_shannon_divergence",
     "population_stability_index",
 ]

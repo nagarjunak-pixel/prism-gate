@@ -32,6 +32,11 @@ from prism_gate.routing.bounded_decision_router import (
     SignedBillingReceipt,
     compute_pipeaxes_slice_plan,
 )
+from prism_gate.routing.cadence_speculation_controller import (
+    CadenceSpeculationController,
+    CoBatchedTenantSlot,
+    compute_workflow_unit_economics,
+)
 from prism_gate.routing.cascade_router import MODEL_CATALOG
 from prism_gate.routing.zero_retention_policy import ZeroRetentionPolicyRouter
 from prism_gate.types import (
@@ -60,6 +65,27 @@ class ZeroRetentionRouteRequest(BaseModel):
     offline_airgapped: bool = False
     require_tool_calling: bool = True
     max_local_vram_gb: float = Field(default=6.0, gt=0.0)
+
+
+class CoBatchedSlotPayload(BaseModel):
+    request_id: str = Field(min_length=1)
+    target_itl_ms: float = Field(gt=0.0)
+    elapsed_step_budget_ms: float = Field(default=0.0, ge=0.0)
+    speculative_eligible: bool = False
+    draft_acceptance_alpha: float = Field(default=0.72, ge=0.0, le=1.0)
+
+
+class CadenceStepRequest(BaseModel):
+    co_batch: list[CoBatchedSlotPayload] = Field(min_length=1)
+    base_step_ms: float = Field(default=12.0, gt=0.0)
+    verify_cost_per_token_ms: float = Field(default=0.85, gt=0.0)
+    max_draft_k: int = Field(default=6, ge=1, le=16)
+    total_workflows: int = Field(default=100, ge=1)
+    verified_completed_workflows: int = Field(default=92, ge=1)
+    token_spend_usd: float = Field(default=4.20, ge=0.0)
+    retry_token_spend_usd: float = Field(default=0.65, ge=0.0)
+    gateway_cache_savings_usd: float = Field(default=0.95, ge=0.0)
+    human_escalations: int = Field(default=4, ge=0)
 
 
 def _default_ui_dist() -> Path:
@@ -258,6 +284,54 @@ def create_app(
             "used_local_ternary_failover": verdict.used_local_ternary_failover,
             "memory_footprint_gb": verdict.memory_footprint_gb,
             "matched_signals": list(verdict.matched_signals),
+        }
+
+    @application.post("/api/v1/routing/cadence-step")
+    async def api_cadence_step(payload: CadenceStepRequest) -> dict[str, Any]:
+        try:
+            controller = CadenceSpeculationController(
+                base_step_ms=payload.base_step_ms,
+                verify_cost_per_token_ms=payload.verify_cost_per_token_ms,
+                max_draft_k=payload.max_draft_k,
+            )
+            slots = [
+                CoBatchedTenantSlot(
+                    request_id=s.request_id,
+                    target_itl_ms=s.target_itl_ms,
+                    elapsed_step_budget_ms=s.elapsed_step_budget_ms,
+                    speculative_eligible=s.speculative_eligible,
+                    draft_acceptance_alpha=s.draft_acceptance_alpha,
+                )
+                for s in payload.co_batch
+            ]
+            step = controller.plan_step(slots)
+            econ = compute_workflow_unit_economics(
+                total_workflows=payload.total_workflows,
+                verified_completed_workflows=payload.verified_completed_workflows,
+                token_spend_usd=payload.token_spend_usd,
+                retry_token_spend_usd=payload.retry_token_spend_usd,
+                gateway_cache_savings_usd=payload.gateway_cache_savings_usd,
+                human_escalations=payload.human_escalations,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {
+            "draft_k": step.draft_k,
+            "mode": step.mode,
+            "tightest_request_id": step.tightest_request_id,
+            "tightest_remaining_budget_ms": step.tightest_remaining_budget_ms,
+            "effective_verify_cost_ms": step.effective_verify_cost_ms,
+            "estimated_step_ms": step.estimated_step_ms,
+            "expected_tokens_per_step": step.expected_tokens_per_step,
+            "would_static_k_violate_sla": step.would_static_k_violate_sla,
+            "static_k_step_ms": step.static_k_step_ms,
+            "unit_economics": {
+                "cost_per_verified_workflow_usd": econ.cost_per_verified_workflow_usd,
+                "naive_token_cost_per_attempt_usd": econ.naive_token_cost_per_attempt_usd,
+                "unit_cost_understatement_multiple": econ.unit_cost_understatement_multiple,
+                "verified_completion_rate": econ.verified_completion_rate,
+                "net_margin_vs_manual_pct": econ.net_margin_vs_manual_pct,
+            },
         }
 
     @application.get("/metrics")
