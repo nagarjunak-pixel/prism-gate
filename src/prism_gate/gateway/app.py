@@ -38,6 +38,7 @@ from prism_gate.routing.cadence_speculation_controller import (
     compute_workflow_unit_economics,
 )
 from prism_gate.routing.cascade_router import MODEL_CATALOG
+from prism_gate.routing.coe_profiler import CoECapacityAndToolLatencyProfiler
 from prism_gate.routing.zero_retention_policy import ZeroRetentionPolicyRouter
 from prism_gate.types import (
     BenchmarkRequest,
@@ -86,6 +87,15 @@ class CadenceStepRequest(BaseModel):
     retry_token_spend_usd: float = Field(default=0.65, ge=0.0)
     gateway_cache_savings_usd: float = Field(default=0.95, ge=0.0)
     human_escalations: int = Field(default=4, ge=0)
+
+
+class CoEProfileRequest(BaseModel):
+    baseline_inference_ms: float = Field(default=1800.0, gt=0.0)
+    mcp_tool_ms: float = Field(default=400.0, ge=0.0)
+    inference_speedup_factor: float = Field(default=10.0, ge=1.0)
+    concurrent_users: int = Field(default=64, ge=1, le=128)
+    num_gpus: int = Field(default=4, ge=1, le=64)
+    single_user_median_ms: float = Field(default=420.0, gt=0.0)
 
 
 def _default_ui_dist() -> Path:
@@ -331,6 +341,40 @@ def create_app(
                 "unit_cost_understatement_multiple": econ.unit_cost_understatement_multiple,
                 "verified_completion_rate": econ.verified_completion_rate,
                 "net_margin_vs_manual_pct": econ.net_margin_vs_manual_pct,
+            },
+        }
+
+    @application.post("/api/v1/routing/coe-profile")
+    async def api_coe_profile(payload: CoEProfileRequest) -> dict[str, Any]:
+        profiler = CoECapacityAndToolLatencyProfiler()
+        try:
+            turn = profiler.analyze_turn_bottleneck(
+                baseline_inference_ms=payload.baseline_inference_ms,
+                mcp_tool_ms=payload.mcp_tool_ms,
+                inference_speedup_factor=payload.inference_speedup_factor,
+            )
+            cap = profiler.profile_coe_concurrency(
+                concurrent_users=payload.concurrent_users,
+                num_gpus=payload.num_gpus,
+                single_user_median_ms=payload.single_user_median_ms,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {
+            "turn_bottleneck": {
+                "baseline_tool_share_pct": turn.baseline_tool_share_pct,
+                "accelerated_tool_share_pct": turn.accelerated_tool_share_pct,
+                "end_to_end_speedup": turn.end_to_end_speedup,
+                "tool_bottleneck_dominant": turn.tool_bottleneck_dominant,
+                "recommended_action": turn.recommended_action,
+            },
+            "coe_capacity": {
+                "concurrent_users": cap.concurrent_users,
+                "num_gpus": cap.num_gpus,
+                "effective_throughput_rps": cap.effective_throughput_rps,
+                "throughput_scaling_multiple": cap.throughput_scaling_multiple,
+                "estimated_median_latency_ms": cap.estimated_median_latency_ms,
+                "within_interactive_slo": cap.within_interactive_slo,
             },
         }
 

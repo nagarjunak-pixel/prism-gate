@@ -1,7 +1,7 @@
 # PrismGate
 
 [![PrismGate CI](https://github.com/nagarjunak-pixel/prism-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/nagarjunak-pixel/prism-gate/actions/workflows/ci.yml)
-[![Release v1.3.0](https://img.shields.io/badge/release-v1.3.0-1f6feb.svg)](https://github.com/nagarjunak-pixel/prism-gate/releases/tag/v1.3.0)
+[![Release v1.4.0](https://img.shields.io/badge/release-v1.4.0-1f6feb.svg)](https://github.com/nagarjunak-pixel/prism-gate/releases/tag/v1.4.0)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![TypeScript 5.6](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Coverage 97.6%](https://img.shields.io/badge/coverage-97.6%25-10B981)](#verification--quality-gates)
@@ -156,6 +156,10 @@ cd ui && npm ci && npm run build
 ```
 
 ---
+
+## v1.4.0 — AI CoE Multi-Tenant Capacity & Tool-Latency Bottleneck Profiler (`src/prism_gate/routing/coe_profiler.py`)
+
+- **Inference-to-Tool Bottleneck Profiler (`CoECapacityAndToolLatencyProfiler`, `POST /api/v1/routing/coe-profile`, `arXiv:2612.06141`):** Decomposes agentic turn latency into `inference_ms` vs `mcp_tool_ms`, flagging when `10x` faster serving pushes unbatched MCP/API calls past `65%` of total turn time, and models `1..64` concurrent multi-tenant CoE throughput scaling across shared GPU pools.
 
 ## v1.3.0 — CADENCE SLA-Slack Speculative Controller & Verified Workflow Unit Economics (`src/prism_gate/routing/cadence_speculation_controller.py`)
 
