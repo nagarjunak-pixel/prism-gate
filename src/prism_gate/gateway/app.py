@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -39,6 +39,10 @@ from prism_gate.routing.cadence_speculation_controller import (
 )
 from prism_gate.routing.cascade_router import MODEL_CATALOG
 from prism_gate.routing.coe_profiler import CoECapacityAndToolLatencyProfiler
+from prism_gate.routing.handoff_switch_router import (
+    AgentTurnSignals,
+    ModelHandoffSwitchRouter,
+)
 from prism_gate.routing.zero_retention_policy import ZeroRetentionPolicyRouter
 from prism_gate.types import (
     BenchmarkRequest,
@@ -96,6 +100,21 @@ class CoEProfileRequest(BaseModel):
     concurrent_users: int = Field(default=64, ge=1, le=128)
     num_gpus: int = Field(default=4, ge=1, le=64)
     single_user_median_ms: float = Field(default=420.0, gt=0.0)
+
+
+class HandoffSwitchRequest(BaseModel):
+    turn_id: str = Field(min_length=1)
+    small_model_confidence: float = Field(ge=0.0, le=1.0)
+    tool_error_count: int = Field(default=0, ge=0)
+    schema_validation_failed: bool = False
+    consecutive_retries: int = Field(default=0, ge=0)
+    domain_risk_tier: Literal["low", "medium", "high"] = "low"
+    estimated_turn_tokens: int = Field(default=2000, ge=1)
+    turns_since_last_handoff: int = Field(default=99, ge=0)
+    workflow_spend_so_far_usd: float = Field(default=0.0, ge=0.0)
+    parallel_workers: int = Field(default=4, ge=2, le=16)
+    expected_parallel_pass_rate: float = Field(default=0.74, ge=0.0, le=1.0)
+    min_domain_accuracy_floor: float = Field(default=0.65, ge=0.0, le=1.0)
 
 
 def _default_ui_dist() -> Path:
@@ -375,6 +394,55 @@ def create_app(
                 "throughput_scaling_multiple": cap.throughput_scaling_multiple,
                 "estimated_median_latency_ms": cap.estimated_median_latency_ms,
                 "within_interactive_slo": cap.within_interactive_slo,
+            },
+        }
+
+    @application.post("/api/v1/routing/handoff-switch")
+    async def api_handoff_switch(payload: HandoffSwitchRequest) -> dict[str, Any]:
+        router = ModelHandoffSwitchRouter()
+        try:
+            decision = router.decide_turn_handoff(
+                AgentTurnSignals(
+                    turn_id=payload.turn_id,
+                    small_model_confidence=payload.small_model_confidence,
+                    tool_error_count=payload.tool_error_count,
+                    schema_validation_failed=payload.schema_validation_failed,
+                    consecutive_retries=payload.consecutive_retries,
+                    domain_risk_tier=payload.domain_risk_tier,
+                    estimated_turn_tokens=payload.estimated_turn_tokens,
+                    turns_since_last_handoff=payload.turns_since_last_handoff,
+                    workflow_spend_so_far_usd=payload.workflow_spend_so_far_usd,
+                )
+            )
+            fanout = router.compare_fanout_vs_frontier(
+                parallel_workers=payload.parallel_workers,
+                expected_parallel_pass_rate=payload.expected_parallel_pass_rate,
+                min_domain_accuracy_floor=payload.min_domain_accuracy_floor,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {
+            "handoff_decision": {
+                "turn_id": decision.turn_id,
+                "selected_tier": decision.selected_tier,
+                "trigger_reason": decision.trigger_reason,
+                "projected_turn_cost_usd": decision.projected_turn_cost_usd,
+                "remaining_workflow_budget_usd": decision.remaining_workflow_budget_usd,
+                "escalation_allowed": decision.escalation_allowed,
+                "anti_oscillation_active": decision.anti_oscillation_active,
+            },
+            "fanout_comparison": {
+                "parallel_workers": fanout.parallel_workers,
+                "parallel_total_tokens": fanout.parallel_total_tokens,
+                "frontier_single_tokens": fanout.frontier_single_tokens,
+                "parallel_total_cost_usd": fanout.parallel_total_cost_usd,
+                "frontier_single_cost_usd": fanout.frontier_single_cost_usd,
+                "cost_reduction_pct": fanout.cost_reduction_pct,
+                "parallel_wall_clock_ms": fanout.parallel_wall_clock_ms,
+                "frontier_wall_clock_ms": fanout.frontier_wall_clock_ms,
+                "wall_clock_speedup": fanout.wall_clock_speedup,
+                "meets_accuracy_floor": fanout.meets_accuracy_floor,
+                "recommended_topology": fanout.recommended_topology,
             },
         }
 

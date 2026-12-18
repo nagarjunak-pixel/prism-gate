@@ -1,7 +1,7 @@
 # PrismGate
 
 [![PrismGate CI](https://github.com/nagarjunak-pixel/prism-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/nagarjunak-pixel/prism-gate/actions/workflows/ci.yml)
-[![Release v1.4.0](https://img.shields.io/badge/release-v1.4.0-1f6feb.svg)](https://github.com/nagarjunak-pixel/prism-gate/releases/tag/v1.4.0)
+[![Release v1.5.0](https://img.shields.io/badge/release-v1.5.0-1f6feb.svg)](https://github.com/nagarjunak-pixel/prism-gate/releases/tag/v1.5.0)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![TypeScript 5.6](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Coverage 97.6%](https://img.shields.io/badge/coverage-97.6%25-10B981)](#verification--quality-gates)
@@ -156,6 +156,11 @@ cd ui && npm ci && npm run build
 ```
 
 ---
+
+## v1.5.0 — Agent Model-Handoff Switch Router & Parallel Fan-Out Budget Controller (`src/prism_gate/routing/handoff_switch_router.py`)
+
+- **Deterministic Small-to-Frontier Model Handoff (`ModelHandoffSwitchRouter`, `POST /api/v1/routing/handoff-switch`):** Evaluates per-turn small-model confidence, structured schema failures, tool-error cascades, domain risk tier, anti-oscillation cooldowns, and hard workflow USD budget caps before escalating an agent step to a frontier checkpoint.
+- **Parallel Small-Agent Fan-Out vs Single-Frontier Comparator (`compare_fanout_vs_frontier`):** Compares `K` parallel low-effort sub-agents plus synthesis against a single frontier reasoning call under an explicit domain accuracy floor, preventing benchmark-blind cost optimizations on high-precision domains.
 
 ## v1.4.0 — AI CoE Multi-Tenant Capacity & Tool-Latency Bottleneck Profiler (`src/prism_gate/routing/coe_profiler.py`)
 

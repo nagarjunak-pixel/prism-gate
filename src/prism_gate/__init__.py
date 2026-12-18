@@ -1,6 +1,6 @@
 """PrismGate: Multi-Tenant LLM Inference Gateway & Statistical Control Plane."""
 
-__version__ = "1.4.0"
+__version__ = "1.5.0"
 
 from prism_gate.admission.token_bucket import HierarchicalAdmissionController
 from prism_gate.concur.vegas_limiter import VegasAdaptiveLimiter
@@ -27,6 +27,12 @@ from prism_gate.routing.coe_profiler import (
     CoEConcurrencyEnvelope,
     TurnBottleneckProfile,
 )
+from prism_gate.routing.handoff_switch_router import (
+    AgentTurnSignals,
+    FanoutVsFrontierComparison,
+    HandoffSwitchDecision,
+    ModelHandoffSwitchRouter,
+)
 from prism_gate.routing.zero_retention_policy import (
     EndpointRetentionProfile,
     ZeroRetentionPolicyRouter,
@@ -43,6 +49,7 @@ from prism_gate.types import (
 )
 
 __all__ = [
+    "AgentTurnSignals",
     "CadenceSpeculationController",
     "CadenceStepDecision",
     "ChatCompletionRequest",
@@ -56,7 +63,10 @@ __all__ = [
     "EndpointMetrics",
     "EndpointRetentionProfile",
     "FaithfulnessReport",
+    "FanoutVsFrontierComparison",
+    "HandoffSwitchDecision",
     "HierarchicalAdmissionController",
+    "ModelHandoffSwitchRouter",
     "PrismGateEngine",
     "SpeculativeCascadeRouter",
     "StreamChunk",
