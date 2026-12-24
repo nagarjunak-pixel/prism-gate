@@ -1,10 +1,10 @@
 # PrismGate
 
 [![PrismGate CI](https://github.com/nagarjunak-pixel/prism-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/nagarjunak-pixel/prism-gate/actions/workflows/ci.yml)
-[![Release v1.5.0](https://img.shields.io/badge/release-v1.5.0-1f6feb.svg)](https://github.com/nagarjunak-pixel/prism-gate/releases/tag/v1.5.0)
+[![Release v1.6.0](https://img.shields.io/badge/release-v1.6.0-1f6feb.svg)](https://github.com/nagarjunak-pixel/prism-gate/releases/tag/v1.6.0)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![TypeScript 5.6](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Coverage 97.6%](https://img.shields.io/badge/coverage-97.6%25-10B981)](#verification--quality-gates)
+[![Coverage 98.1%](https://img.shields.io/badge/coverage-98.1%25-10B981)](#verification--quality-gates)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-10b981.svg)](LICENSE)
 
 **PrismGate** is an OpenAI-compatible, multi-tenant **LLM gateway prototype** written in Python. It combines an adaptive concurrency limiter based on TCP Vegas / Netflix Gradient2 ideas, per-tenant token-bucket admission with priority shedding, a heuristic complexity-based cascade router with a feature-hashing response cache, a rule-based claim-faithfulness checker, and **Population Stability Index (`PSI`)** / **Base-2 Jensen-Shannon Divergence (`JSD`)** drift detectors.
@@ -156,6 +156,11 @@ cd ui && npm ci && npm run build
 ```
 
 ---
+
+## v1.6.0 — Compact Local Worker Tier, Cross-Provider Failover & Span-Attributed FinOps (`src/prism_gate/routing/local_worker_failover_router.py`)
+
+- **Compact Local & Unified-Memory Failover Router (`LocalWorkerFailoverRouter`, `POST /api/v1/routing/local-failover-route`):** Filters inference endpoints deterministically across health, context window, local VRAM/unified-memory budgets, zero-retention policy, quality floor, and latency SLO, building a diverse cross-provider failover chain so a single vendor outage cannot stall workflows.
+- **OpenTelemetry-Compatible `cost_per_verified_task` Ledger (`TaskAttributionSpan.to_otel_dict()`):** Emits zero-dependency W3C trace/span IDs and flat GenAI semantic-convention attributes measuring honest verified task cost (raw token spend, retries, failover attempts, amortized local hardware cost, and human escalation spend) alongside rolling fleet `local_share_pct` and `frontier_pin_savings_pct`.
 
 ## v1.5.0 — Agent Model-Handoff Switch Router & Parallel Fan-Out Budget Controller (`src/prism_gate/routing/handoff_switch_router.py`)
 

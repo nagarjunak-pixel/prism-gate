@@ -1,6 +1,6 @@
 """PrismGate: Multi-Tenant LLM Inference Gateway & Statistical Control Plane."""
 
-__version__ = "1.5.0"
+__version__ = "1.6.0"
 
 from prism_gate.admission.token_bucket import HierarchicalAdmissionController
 from prism_gate.concur.vegas_limiter import VegasAdaptiveLimiter
@@ -33,6 +33,14 @@ from prism_gate.routing.handoff_switch_router import (
     HandoffSwitchDecision,
     ModelHandoffSwitchRouter,
 )
+from prism_gate.routing.local_worker_failover_router import (
+    CompactWorkerEndpoint,
+    FailoverRouteDecision,
+    LedgerAttributionSummary,
+    LocalFailoverRequest,
+    LocalWorkerFailoverRouter,
+    TaskAttributionSpan,
+)
 from prism_gate.routing.zero_retention_policy import (
     EndpointRetentionProfile,
     ZeroRetentionPolicyRouter,
@@ -58,18 +66,24 @@ __all__ = [
     "CoBatchedTenantSlot",
     "CoECapacityAndToolLatencyProfiler",
     "CoEConcurrencyEnvelope",
+    "CompactWorkerEndpoint",
     "DriftPlaneAnalyzer",
     "DriftReport",
     "EndpointMetrics",
     "EndpointRetentionProfile",
+    "FailoverRouteDecision",
     "FaithfulnessReport",
     "FanoutVsFrontierComparison",
     "HandoffSwitchDecision",
     "HierarchicalAdmissionController",
+    "LedgerAttributionSummary",
+    "LocalFailoverRequest",
+    "LocalWorkerFailoverRouter",
     "ModelHandoffSwitchRouter",
     "PrismGateEngine",
     "SpeculativeCascadeRouter",
     "StreamChunk",
+    "TaskAttributionSpan",
     "TenantSLOProfile",
     "TenantSemanticCache",
     "TurnBottleneckProfile",

@@ -43,6 +43,10 @@ from prism_gate.routing.handoff_switch_router import (
     AgentTurnSignals,
     ModelHandoffSwitchRouter,
 )
+from prism_gate.routing.local_worker_failover_router import (
+    LocalFailoverRequest,
+    LocalWorkerFailoverRouter,
+)
 from prism_gate.routing.zero_retention_policy import ZeroRetentionPolicyRouter
 from prism_gate.types import (
     BenchmarkRequest,
@@ -115,6 +119,21 @@ class HandoffSwitchRequest(BaseModel):
     parallel_workers: int = Field(default=4, ge=2, le=16)
     expected_parallel_pass_rate: float = Field(default=0.74, ge=0.0, le=1.0)
     min_domain_accuracy_floor: float = Field(default=0.65, ge=0.0, le=1.0)
+
+
+class LocalFailoverRoutePayload(BaseModel):
+    task_id: str = Field(min_length=1)
+    estimated_context_tokens: int = Field(default=4096, ge=1)
+    complexity_score: float = Field(ge=0.0, le=1.0)
+    available_local_memory_gb: float = Field(default=64.0, ge=0.0)
+    requires_zero_retention: bool = False
+    min_pass_rate_floor: float = Field(default=0.65, ge=0.0, le=1.0)
+    max_latency_ms: float = Field(default=5000.0, gt=0.0)
+    preferred_endpoint_id: str | None = None
+    estimated_total_tokens: int = Field(default=2400, ge=1)
+    retry_count: int = Field(default=0, ge=0)
+    verification_passed: bool = True
+    manual_escalation_cost_usd: float = Field(default=0.25, ge=0.0)
 
 
 def _default_ui_dist() -> Path:
@@ -444,6 +463,46 @@ def create_app(
                 "meets_accuracy_floor": fanout.meets_accuracy_floor,
                 "recommended_topology": fanout.recommended_topology,
             },
+        }
+
+    @application.post("/api/v1/routing/local-failover-route")
+    async def api_local_failover_route(payload: LocalFailoverRoutePayload) -> dict[str, Any]:
+        router = LocalWorkerFailoverRouter()
+        try:
+            decision, span = router.route_and_record(
+                LocalFailoverRequest(
+                    task_id=payload.task_id,
+                    estimated_context_tokens=payload.estimated_context_tokens,
+                    complexity_score=payload.complexity_score,
+                    available_local_memory_gb=payload.available_local_memory_gb,
+                    requires_zero_retention=payload.requires_zero_retention,
+                    min_pass_rate_floor=payload.min_pass_rate_floor,
+                    max_latency_ms=payload.max_latency_ms,
+                    preferred_endpoint_id=payload.preferred_endpoint_id,
+                    estimated_total_tokens=payload.estimated_total_tokens,
+                    retry_count=payload.retry_count,
+                    verification_passed=payload.verification_passed,
+                    manual_escalation_cost_usd=payload.manual_escalation_cost_usd,
+                )
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {
+            "decision": {
+                "task_id": decision.task_id,
+                "status": decision.status,
+                "primary_endpoint_id": (
+                    decision.primary_endpoint.endpoint_id if decision.primary_endpoint else None
+                ),
+                "primary_tier": (
+                    decision.primary_endpoint.tier if decision.primary_endpoint else None
+                ),
+                "failover_chain": list(decision.failover_chain),
+                "failover_used": decision.failover_used,
+                "distinct_providers_in_chain": decision.distinct_providers_in_chain,
+                "blocked_reasons": decision.blocked_reasons,
+            },
+            "otel_span_attributes": span.to_otel_dict() if span else None,
         }
 
     @application.get("/metrics")
